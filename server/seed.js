@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const { openDatabase } = require('./db');
+if (process.env.NODE_ENV === 'production') throw new Error('The demo seed is disabled in production');
 const db = openDatabase();
 const addPerson = db.prepare('INSERT OR IGNORE INTO personnel(serviceNo,name,rank,unit,role,passwordHash) VALUES (?,?,?,?,?,?)');
 const passwordHash = bcrypt.hashSync('pass1234', 10);

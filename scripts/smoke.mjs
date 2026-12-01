@@ -1,7 +1,7 @@
 const origin = (process.env.API_ORIGIN ?? 'http://localhost:4100').replace(/\/+$/, '');
 const api = `${origin}/api`;
-const serviceNo = process.env.SMOKE_SERVICE_NO ?? '1001';
-const password = process.env.SMOKE_PASSWORD ?? 'pass1234';
+const serviceNo = process.env.SMOKE_SERVICE_NO;
+const password = process.env.SMOKE_PASSWORD;
 
 async function request(path, { token, ...options } = {}) {
   const headers = { 'content-type': 'application/json', ...options.headers };
@@ -21,6 +21,7 @@ async function request(path, { token, ...options } = {}) {
 }
 
 try {
+  if (!serviceNo || !password) throw new Error('Set SMOKE_SERVICE_NO and SMOKE_PASSWORD for an explicit test account');
   const login = await request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ serviceNo, password }),

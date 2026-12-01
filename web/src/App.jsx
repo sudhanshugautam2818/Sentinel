@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Activity, ArrowDownToLine, ArrowRight, Bell, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Clock3, Command, FileClock, LogOut, Menu, Plus, RefreshCw, Shield, ShieldCheck, Shirt, Users, X } from 'lucide-react';
 
 const today = new Date();
+const apiBase = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '');
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
 const initials = (name='User') => name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -23,7 +24,7 @@ function App(){
  const [offline,setOffline]=useState(false),[error,setError]=useState(''),[tab,setTab]=useState('Overview'),[mobileNav,setMobileNav]=useState(false);
  const [data,setData]=useState({people:[],duties:[],leaves:[],equipment:[],audit:[]}),[week,setWeek]=useState(()=>{const d=new Date(today);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;});
  const authFetch=useCallback(async(path,options={})=>{
-   const response=await fetch(`/api${path}`,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{ }),...options.headers}});
+   const response=await fetch(`${apiBase}/api${path}`,{...options,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{ }),...options.headers}});
    let body={};try{body=await response.json()}catch{}
    if(!response.ok) throw new Error(body.error||body.message||`Request failed (${response.status})`);
    return body;
@@ -31,7 +32,7 @@ function App(){
  const load=useCallback(async()=>{
    try{
      const from=dateKey(week),to=dateKey(addDays(week,6));
-     const [me,dash,duties,leaves,equipment]=await Promise.all([authFetch('/me'),authFetch('/dashboard'),authFetch(`/duties?from=${from}&to=${to}`),authFetch('/leaves'),authFetch('/equipment')]);
+     const [me,dash,duties,leaves,equipment]=await Promise.all([authFetch('/me'),authFetch(`/dashboard?date=${dateKey(new Date())}`),authFetch(`/duties?from=${from}&to=${to}`),authFetch('/leaves'),authFetch('/equipment')]);
      const role=user?.role;
      const audit=role==='commander'?await authFetch('/audit'):[];
      const personnel=role==='commander'||role==='jco'?await authFetch('/personnel'):[];
@@ -39,15 +40,15 @@ function App(){
      setUser(me.user||me);setData({people:getArray(personnel,'personnel'),duties:getArray(duties,'duties'),leaves:getArray(leaves,'leaves'),equipment:getArray(equipment,'equipment'),audit:getArray(audit,'audit'),dashboard:dash});
      setOffline(false);setError('');
    }catch(e){
-     if(e instanceof TypeError || /fetch|network|failed to fetch/i.test(e.message)){
+     if((e instanceof TypeError || /fetch|network|failed to fetch/i.test(e.message)) && import.meta.env.DEV){
        setOffline(true);setData(DEMO);if(!user){setUser(demoPeople[0]);}
-     }else setError(e.message);
+     }else setError(e instanceof TypeError ? 'Sentinel could not reach the API. Please try again later.' : e.message);
    }
  },[authFetch,user,week]);
  useEffect(()=>{if(token)load()},[token,load]);
  const login=async(serviceNo,password)=>{
    try{const result=await authFetch('/auth/login',{method:'POST',body:JSON.stringify({serviceNo,password})});setToken(result.token);setUser(result.user);localStorage.setItem('sentinel-token',result.token);localStorage.setItem('sentinel-user',JSON.stringify(result.user));setError('');}
-   catch(e){if(e instanceof TypeError||/fetch|network/i.test(e.message)){const found=demoPeople.find(p=>p.serviceNo===serviceNo);if(password!=='pass1234'||!found){setError('Use a seeded service number and password to enter demo mode.');return}setOffline(true);setUser(found);setToken('demo');localStorage.setItem('sentinel-token','demo');localStorage.setItem('sentinel-user',JSON.stringify(found));setData(DEMO)}else setError(e.message)}
+   catch(e){if(e instanceof TypeError||/fetch|network/i.test(e.message)){if(!import.meta.env.DEV){setError('Sentinel could not reach the API. Please try again later.');return}const found=demoPeople.find(p=>p.serviceNo===serviceNo);if(password!=='pass1234'||!found){setError('Use a seeded service number and password to enter local demo mode.');return}setOffline(true);setUser(found);setToken('demo');localStorage.setItem('sentinel-token','demo');localStorage.setItem('sentinel-user',JSON.stringify(found));setData(DEMO)}else setError(e.message)}
  };
  const logout=()=>{setToken('');setUser(null);localStorage.removeItem('sentinel-token');localStorage.removeItem('sentinel-user');setTab('Overview')};
  const mutate=async(path,method,body)=>{
@@ -84,10 +85,10 @@ function mockMutation(prev,path,method,body,user){
 }
 
 function Login({onLogin,error}){
- const [serviceNo,setServiceNo]=useState('1001'),[password,setPassword]=useState('pass1234'),[busy,setBusy]=useState(false);
+ const [serviceNo,setServiceNo]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false);
  const submit=async e=>{e.preventDefault();setBusy(true);await onLogin(serviceNo,password);setBusy(false)};
  return <div className="login-page"><div className="login-art"><div className="art-grid"/><div className="art-content"><div className="brand brand-large"><div className="brand-mark"><Shield size={24}/></div><div><b>SENTINEL</b><small>UNIT OPERATIONS</small></div></div><div className="art-title"><span className="eyebrow"><i/> UNIT MANAGEMENT PLATFORM</span><h1>Clarity in every<br/><em>operation.</em></h1><p>One secure place to coordinate your people, duties, leave and equipment.</p></div><div className="art-foot"><span><ShieldCheck size={16}/> Secure personnel access</span><span>EST. 2025 <i>·</i> INTERNAL SYSTEM</span></div></div><div className="art-orb orb-one"/><div className="art-orb orb-two"/></div>
- <div className="login-side"><div className="login-card"><div className="login-icon"><Command size={23}/></div><div className="eyebrow muted">WELCOME BACK</div><h2>Sign in to Sentinel</h2><p className="login-copy">Enter your service credentials to access the unit portal.</p>{error&&<div className="form-error">{error}</div>}<form onSubmit={submit}><label>Service number</label><div className="input-wrap"><Users size={17}/><input value={serviceNo} onChange={e=>setServiceNo(e.target.value)} placeholder="e.g. 1001" required autoComplete="username"/></div><label>Password</label><div className="input-wrap"><ShieldCheck size={17}/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter password" required autoComplete="current-password"/></div><button className="primary-btn login-submit" disabled={busy}>{busy?'Signing in…':'Sign in securely'}<ArrowRight size={16}/></button></form><div className="login-hint"><span className="hint-line"/>DEMO ACCESS<span className="hint-line"/></div><p className="hint-text">Seed accounts: <b>1001–3008</b> · password <b>pass1234</b></p></div><div className="login-footer"><span>© 2025 SENTINEL SYSTEMS</span><span>AUTHORIZED PERSONNEL ONLY</span></div></div></div>
+ <div className="login-side"><div className="login-card"><div className="login-icon"><Command size={23}/></div><div className="eyebrow muted">WELCOME BACK</div><h2>Sign in to Sentinel</h2><p className="login-copy">Enter your service credentials to access the unit portal.</p>{error&&<div className="form-error">{error}</div>}<form onSubmit={submit}><label>Service number</label><div className="input-wrap"><Users size={17}/><input value={serviceNo} onChange={e=>setServiceNo(e.target.value)} placeholder="e.g. 1001" required autoComplete="username"/></div><label>Password</label><div className="input-wrap"><ShieldCheck size={17}/><input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter password" required autoComplete="current-password"/></div><button className="primary-btn login-submit" disabled={busy}>{busy?'Signing in…':'Sign in securely'}<ArrowRight size={16}/></button></form>{import.meta.env.DEV&&<><div className="login-hint"><span className="hint-line"/>LOCAL DEMO ACCESS<span className="hint-line"/></div><p className="hint-text">Seed accounts: <b>1001–3008</b> · password <b>pass1234</b></p></>}</div><div className="login-footer"><span>© 2025 SENTINEL SYSTEMS</span><span>AUTHORIZED PERSONNEL ONLY</span></div></div></div>
 }
 function PageHeading({eyebrow,title,description,action}){return <div className="page-heading"><div><div className="eyebrow muted">{eyebrow}</div><h1>{title}</h1><p>{description}</p></div>{action}</div>}
 function Dashboard({data,user,go}){

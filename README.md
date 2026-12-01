@@ -86,6 +86,10 @@ npm install
 cd ..
 ```
 
+### Configure the API
+
+Copy `.env.example` to `server/.env` and set `JWT_SECRET` to a unique random value of at least 32 characters. The API scripts load that file with Node's built-in env-file support. Keep the file private; `.env*` files are ignored by Git. Production secrets belong in the API host's secret manager, not in Vite variables or committed files.
+
 ### Initialize Demo Database
 
 ```bash
@@ -113,14 +117,17 @@ npm run dev
 
 Demo password: `pass1234`
 
-These credentials are strictly for disposable local development databases.
+These credentials and all seed records are fictional and strictly for disposable local development databases. The seed command refuses to run with `NODE_ENV=production`. Do not use these credentials in a deployed environment.
+
+For a deployed frontend, set `VITE_API_ORIGIN` at build time to the API's HTTPS origin. That value is public. Configure `CORS_ORIGINS` on the API to the exact frontend origins.
 
 ## 🧪 Testing
 
-Run the backend test suite:
+Run the backend test suite and frontend production build:
 
 ```bash
 npm test
+npm run build --prefix web
 ```
 
 Run API smoke tests after starting the API:
@@ -129,7 +136,7 @@ Run API smoke tests after starting the API:
 npm run smoke
 ```
 
-Optional smoke-test configuration:
+Required smoke-test credentials and optional API origin:
 
 - SMOKE_SERVICE_NO
 - SMOKE_PASSWORD
@@ -147,6 +154,9 @@ Optional smoke-test configuration:
 - Protect database files and sensitive information.
 - Use fictional personnel records only.
 - Never reuse local demo credentials in production.
+- Use an independent `JWT_SECRET` (at least 32 characters) and explicit `CORS_ORIGINS` in production.
+- Set a non-seed commander password before accepting public traffic; provision accounts through a trusted administrative process.
+- Treat this SQLite prototype as a single-instance deployment. Use durable storage and backups; a managed database is preferable for multi-instance hosting.
 
 ## 📚 Documentation
 
