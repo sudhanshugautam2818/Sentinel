@@ -7,10 +7,12 @@
     "start": "node --env-file-if-exists=.env index.js",
     "dev": "node --env-file-if-exists=.env index.js",
     "seed": "node --env-file-if-exists=.env seed.js",
+    "seed:portfolio": "node --env-file-if-exists=.env seed.js --portfolio-demo",
+    "provision:admin": "node --env-file-if-exists=.env provision-admin.js",
     "test": "node --test"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12 <25"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -3,6 +3,7 @@ import { Activity, ArrowDownToLine, ArrowRight, Bell, CalendarDays, Check, Chevr
 
 const today = new Date();
 const apiBase = (import.meta.env.VITE_API_ORIGIN || '').replace(/\/$/, '');
+try { localStorage.removeItem('sentinel-token'); localStorage.removeItem('sentinel-user'); } catch {}
 const dateKey = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const addDays = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
 const initials = (name='User') => name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
@@ -19,8 +20,8 @@ function seedDemo(){
 const DEMO=seedDemo();
 
 function App(){
- const [token,setToken]=useState(()=>localStorage.getItem('sentinel-token')||'');
- const [user,setUser]=useState(()=>{try{return JSON.parse(localStorage.getItem('sentinel-user'))}catch{return null}});
+ const [token,setToken]=useState(()=>sessionStorage.getItem('sentinel-token')||'');
+ const [user,setUser]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('sentinel-user'))}catch{return null}});
  const [offline,setOffline]=useState(false),[error,setError]=useState(''),[tab,setTab]=useState('Overview'),[mobileNav,setMobileNav]=useState(false);
  const [data,setData]=useState({people:[],duties:[],leaves:[],equipment:[],audit:[]}),[week,setWeek]=useState(()=>{const d=new Date(today);d.setDate(d.getDate()-((d.getDay()+6)%7));return d;});
  const authFetch=useCallback(async(path,options={})=>{
@@ -47,10 +48,10 @@ function App(){
  },[authFetch,user,week]);
  useEffect(()=>{if(token)load()},[token,load]);
  const login=async(serviceNo,password)=>{
-   try{const result=await authFetch('/auth/login',{method:'POST',body:JSON.stringify({serviceNo,password})});setToken(result.token);setUser(result.user);localStorage.setItem('sentinel-token',result.token);localStorage.setItem('sentinel-user',JSON.stringify(result.user));setError('');}
-   catch(e){if(e instanceof TypeError||/fetch|network/i.test(e.message)){if(!import.meta.env.DEV){setError('Sentinel could not reach the API. Please try again later.');return}const found=demoPeople.find(p=>p.serviceNo===serviceNo);if(password!=='pass1234'||!found){setError('Use a seeded service number and password to enter local demo mode.');return}setOffline(true);setUser(found);setToken('demo');localStorage.setItem('sentinel-token','demo');localStorage.setItem('sentinel-user',JSON.stringify(found));setData(DEMO)}else setError(e.message)}
+   try{const result=await authFetch('/auth/login',{method:'POST',body:JSON.stringify({serviceNo,password})});setToken(result.token);setUser(result.user);sessionStorage.setItem('sentinel-token',result.token);sessionStorage.setItem('sentinel-user',JSON.stringify(result.user));setError('');}
+   catch(e){if(e instanceof TypeError||/fetch|network/i.test(e.message)){if(!import.meta.env.DEV){setError('Sentinel could not reach the API. Please try again later.');return}const found=demoPeople.find(p=>p.serviceNo===serviceNo);if(password!=='pass1234'||!found){setError('Use a seeded service number and password to enter local demo mode.');return}setOffline(true);setUser(found);setToken('demo');sessionStorage.setItem('sentinel-token','demo');sessionStorage.setItem('sentinel-user',JSON.stringify(found));setData(DEMO)}else setError(e.message)}
  };
- const logout=()=>{setToken('');setUser(null);localStorage.removeItem('sentinel-token');localStorage.removeItem('sentinel-user');setTab('Overview')};
+ const logout=()=>{setToken('');setUser(null);sessionStorage.removeItem('sentinel-token');sessionStorage.removeItem('sentinel-user');setTab('Overview')};
  const mutate=async(path,method,body)=>{
    setError('');try{if(offline)throw new TypeError('offline');await authFetch(path,{method,body:body?JSON.stringify(body):undefined});await load();return true}
    catch(e){if(offline||e instanceof TypeError||/fetch|network/i.test(e.message)){setOffline(true);setData(prev=>mockMutation(prev,path,method,body,user));return true}setError(e.message);return false}

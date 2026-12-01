@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: sentinel-api
+    runtime: node
+    plan: starter
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    disk:
+      name: sentinel-demo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: NODE_ENV
+        value: production
+      - key: APP_MODE
+        value: portfolio-demo
+      - key: PORTFOLIO_DEMO
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_PASSWORD
+        generateValue: true
+      - key: DB_PATH
+        value: /var/data/sentinel.sqlite
+      - key: CORS_ORIGINS
+        value: https://sentinel-portfolio.onrender.com
+
+  - type: web
+    name: sentinel-portfolio
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: Strict-Transport-Security
+        value: max-age=31536000; includeSubDomains
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.1
+      - key: VITE_API_ORIGIN
+        value: https://sentinel-api.onrender.com

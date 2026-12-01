@@ -4,7 +4,7 @@
   "private": true,
   "description": "Sentinel unit duty roster, leave, and equipment tracker",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12 <25"
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",

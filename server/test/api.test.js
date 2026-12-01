@@ -4,6 +4,8 @@ const bcrypt = require('bcryptjs');
 const supertest = require('supertest');
 const { openDatabase } = require('../db');
 const { createApp } = require('../app');
+const { validateEnvironment } = require('../config');
+const { provisionAdmin } = require('../provision-admin');
 
 let db, app;
 const tokens = {};
@@ -31,6 +33,54 @@ test('login and authenticated identity; rejects bad credentials and absent token
   assert.equal((await request('/me')).status, 401);
   const me = await request('/me', { role: 'soldier' });
   assert.equal(me.status, 200); assert.equal(me.body.user.serviceNo, '3001');
+});
+
+test('login rate limit and security headers are applied', async () => {
+  const limited = createApp({ db, jwtSecret: 'test-secret-value-for-isolated-unit-tests-32chars', loginRateLimit: { limit: 2, windowMs: 60000 } });
+  const attempt = () => supertest(limited).post('/api/auth/login').send({ serviceNo: '1001', password: 'incorrect' });
+  assert.equal((await attempt()).status, 401);
+  assert.equal((await attempt()).status, 401);
+  const blocked = await attempt();
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers['retry-after'], '60');
+  assert.equal(blocked.headers['x-content-type-options'], 'nosniff');
+  assert.equal(blocked.headers['x-frame-options'], 'DENY');
+  assert.equal(blocked.headers['content-security-policy'], "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+  assert.equal(blocked.headers['cache-control'], 'no-store');
+});
+
+test('production rejects the legacy demo password even if a seeded hash exists', async () => {
+  const productionApp = createApp({ db, jwtSecret: 'test-secret-value-for-isolated-unit-tests-32chars', production: true });
+  const response = await supertest(productionApp).post('/api/auth/login').send({ serviceNo: '1001', password: 'pass1234' });
+  assert.equal(response.status, 401);
+  assert.equal(response.headers['strict-transport-security'], 'max-age=31536000; includeSubDomains');
+});
+
+test('production environment requires explicit secure mode, origins, and persistent storage', () => {
+  const base = { NODE_ENV: 'production', JWT_SECRET: 'unique-test-secret-value-0123456789-abcd', APP_MODE: 'production', CORS_ORIGINS: 'https://sentinel.example', DB_PATH: '/var/data/sentinel.sqlite' };
+  assert.doesNotThrow(() => validateEnvironment(base));
+  assert.throws(() => validateEnvironment({ ...base, CORS_ORIGINS: '*' }), /HTTPS origins/);
+  assert.throws(() => validateEnvironment({ ...base, CORS_ORIGINS: 'https://sentinel.example/path' }), /HTTPS origins/);
+  assert.throws(() => validateEnvironment({ ...base, DB_PATH: 'relative.sqlite' }), /absolute path/);
+  assert.throws(() => validateEnvironment({ ...base, JWT_SECRET: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), /JWT_SECRET/);
+  assert.throws(() => validateEnvironment({ ...base, APP_MODE: '' }), /APP_MODE/);
+  assert.doesNotThrow(() => validateEnvironment({ ...base, APP_MODE: 'portfolio-demo', PORTFOLIO_DEMO: 'true', DEMO_PASSWORD: 'fictional-demo-password-2026' }));
+  assert.throws(() => validateEnvironment({ ...base, APP_MODE: 'portfolio-demo', PORTFOLIO_DEMO: 'true', DEMO_PASSWORD: 'pass1234' }), /DEMO_PASSWORD/);
+});
+
+test('first-admin provisioning creates one commander only with a strong password', () => {
+  const fresh = openDatabase(':memory:');
+  try {
+    assert.throws(() => provisionAdmin(fresh, { serviceNo: '9001', name: 'Fictional Commander', password: 'short' }), /16–128/);
+    const id = provisionAdmin(fresh, { serviceNo: '9001', name: 'Fictional Commander', password: 'fictional-strong-password-2026' });
+    const created = fresh.prepare('SELECT serviceNo,name,role,passwordHash FROM personnel WHERE id=?').get(id);
+    assert.equal(created.serviceNo, '9001');
+    assert.equal(created.name, 'Fictional Commander');
+    assert.equal(created.role, 'commander');
+    assert.equal(bcrypt.compareSync('fictional-strong-password-2026', created.passwordHash), true);
+    assert.throws(() => provisionAdmin(fresh, { serviceNo: '9002', name: 'Another Fictional Commander', password: 'fictional-strong-password-2026' }), /one-time only/);
+    assert.equal(fresh.prepare("SELECT COUNT(*) AS n FROM personnel WHERE role='commander'").get().n, 1);
+  } finally { fresh.close(); }
 });
 
 test('dashboard counts duties for the client calendar date and validates it', async () => {

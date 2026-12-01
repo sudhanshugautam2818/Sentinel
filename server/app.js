@@ -4,11 +4,49 @@ const jwt = require('jsonwebtoken');
 const { openDatabase } = require('./db');
 
 const safeUser = ({ id, serviceNo, name, rank, unit, role }) => ({ id, serviceNo, name, rank, unit, role });
+function createLoginLimiter({ limit = 10, windowMs = 15 * 60 * 1000, now = Date.now } = {}) {
+  const attempts = new Map();
+  let checks = 0;
+  return (req, res, next) => {
+    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const current = now();
+    if (++checks % 128 === 0) {
+      for (const [address, times] of attempts) {
+        const active = times.filter(time => current - time < windowMs);
+        if (active.length) attempts.set(address, active);
+        else attempts.delete(address);
+      }
+    }
+    const recent = (attempts.get(key) || []).filter(time => current - time < windowMs);
+    if (recent.length >= limit) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil((windowMs - (current - recent[0])) / 1000))));
+      return res.status(429).json({ error: 'Too many login attempts. Try again later.' });
+    }
+    recent.push(current);
+    attempts.set(key, recent);
+    next();
+  };
+}
+
 function createApp(options = {}) {
   const jwtSecret = options.jwtSecret ?? process.env.JWT_SECRET;
   if (!jwtSecret || String(jwtSecret).length < 32) throw new Error('JWT_SECRET must be configured with at least 32 characters');
   const db = options.db || openDatabase();
   const app = express();
+  const production = options.production ?? process.env.NODE_ENV === 'production';
+  if (production) app.set('trust proxy', 1);
+  const loginLimiter = options.loginLimiter || createLoginLimiter(options.loginRateLimit);
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Referrer-Policy', 'no-referrer');
+    res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.set('X-Permitted-Cross-Domain-Policies', 'none');
+    res.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+    res.set('Cache-Control', 'no-store');
+    if (production) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    next();
+  });
   app.use(express.json({ limit: '32kb' }));
   const configuredOrigins = process.env.CORS_ORIGINS?.split(',').map(value => value.trim()).filter(Boolean);
   const allowedOrigins = configuredOrigins || (process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5180', 'http://127.0.0.1:5180']);
@@ -39,13 +77,14 @@ function createApp(options = {}) {
   const bad = (res, message) => res.status(400).json({ error: message });
   const person = id => db.prepare('SELECT id, serviceNo, name, rank, unit, role, active, createdAt FROM personnel WHERE id = ?').get(id);
 
-  api.post('/auth/login', (req, res) => {
+  api.post('/auth/login', loginLimiter, (req, res) => {
     const { serviceNo, password } = req.body || {};
     if (typeof serviceNo !== 'string' || typeof password !== 'string' || !serviceNo.trim() || !password || serviceNo.length > 40 || password.length > 128) return bad(res, 'Valid serviceNo and password are required');
+    if (production && password === 'pass1234') return res.status(401).json({ error: 'Invalid service number or password' });
     const row = db.prepare('SELECT * FROM personnel WHERE serviceNo = ? AND active = 1').get(serviceNo.trim());
     if (!row || !bcrypt.compareSync(password, row.passwordHash)) return res.status(401).json({ error: 'Invalid service number or password' });
     const user = safeUser(row);
-    const token = jwt.sign({ sub: row.id }, jwtSecret, { expiresIn: '12h' });
+    const token = jwt.sign({ sub: row.id }, jwtSecret, { algorithm: 'HS256', expiresIn: '4h' });
     res.json({ token, user });
   });
   api.use(auth);
@@ -159,4 +198,4 @@ function createApp(options = {}) {
   return app;
 }
 
-module.exports = { createApp };
+module.exports = { createApp, createLoginLimiter };

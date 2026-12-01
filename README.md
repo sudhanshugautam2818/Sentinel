@@ -107,7 +107,7 @@ cd ..
 
 ### Configure the API
 
-Copy `.env.example` to `server/.env` and set `JWT_SECRET` to a unique random value of at least 32 characters. The API scripts load that file with Node's built-in env-file support. Keep the file private; `.env*` files are ignored by Git. Production secrets belong in the API host's secret manager, not in Vite variables or committed files.
+Copy `.env.example` to `server/.env` and set `JWT_SECRET` to a unique random value of at least 32 characters. The API scripts load that file with Node's built-in env-file support. Keep the file private; `.env*` files are ignored by Git. Production secrets belong in the API host's secret manager, not in Vite variables or committed files. Node 22.12+ and Node 24 are supported.
 
 ### Initialize Demo Database
 
@@ -137,6 +137,8 @@ npm run dev
 Demo password: `pass1234`
 
 These credentials and all seed records are fictional and strictly for disposable local development databases. The seed command refuses to run with `NODE_ENV=production`. Do not use these credentials in a deployed environment.
+
+Production also rejects the legacy `pass1234` password. To create the first commander on a blank, explicitly configured production database, use the one-time interactive command `npm run provision:admin -- <fictional-service-number> "<fictional-name>"`; the password is entered twice without terminal echo. For the isolated Render portfolio demo, use the explicit `APP_MODE=portfolio-demo` seed flow documented in [Render deployment](docs/RENDER.md), with its own database and `DEMO_PASSWORD`.
 
 For a deployed frontend, set `VITE_API_ORIGIN` at build time to the API's HTTPS origin. That value is public. Configure `CORS_ORIGINS` on the API to the exact frontend origins.
 
@@ -181,6 +183,7 @@ Required smoke-test credentials and optional API origin:
 
 - [API and Role Contract](docs/CONTRACT.md)
 - [Deployment Instructions](docs/DEPLOY.md)
+- [Render Setup and SQLite Limitations](docs/RENDER.md)
 - [Internship Project Notes](docs/INTERNSHIP.md)
 
 ## 🔮 Future Improvements

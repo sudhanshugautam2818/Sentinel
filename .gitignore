@@ -8,6 +8,8 @@ coverage/
 *.db
 *.sqlite
 *.sqlite-*
+*.sqlite3
+*.sqlite3-*
 *.pem
 *.key
 *.p12
