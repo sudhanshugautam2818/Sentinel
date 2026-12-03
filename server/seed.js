@@ -19,7 +19,7 @@ if (portfolioDemo) {
 const addPerson = db.prepare('INSERT OR IGNORE INTO personnel(serviceNo,name,rank,unit,role,passwordHash) VALUES (?,?,?,?,?,?)');
 const passwordHash = bcrypt.hashSync(password, 12);
 const people = [
-  ['1001','Aarav Mehta','Captain','Alpha','commander'],
+  ['1001','Sudhanshu Gautam','Captain','Alpha','commander'],
   ['2001','Kabir Sharma','Subedar','Alpha','jco'],
   ...Array.from({length: 8}, (_, i) => [`${3001+i}`, ['Arjun','Dev','Ishan','Kunal','Mohan','Nikhil','Ravi','Samar'][i] + ' Singh', 'Sepoy', 'Alpha', 'soldier'])
 ];

@@ -24,20 +24,20 @@ The system supports three user roles: Commander, JCO, and Soldier, with role-bas
 
 ## 📸 Screenshots
 
-Sentinel’s login, commander, roster, leave, inventory, and audit views. Screenshots use fictional demo records; the login fields are blank. The leave and equipment views show the built-in local demo mode indicator.
+These authentic screenshots show Sentinel’s redesigned Royal Blue & Tangerine interface. All displayed personnel names, service details, roster assignments, leave data, equipment identifiers, and audit events—including the commander profile—are fictional demo data created for this portfolio project, not live operational records. The login fields are blank.
 
 <table>
   <tr>
     <td width="50%"><strong>Login</strong><br><img src="docs/screenshots/01-login.png" alt="Sentinel login page with empty credential fields" width="100%"></td>
-    <td width="50%"><strong>Commander dashboard</strong><br><img src="docs/screenshots/02-commander-dashboard.png" alt="Commander dashboard showing duty, leave, and equipment summaries" width="100%"></td>
+    <td width="50%"><strong>Commander dashboard</strong><br><img src="docs/screenshots/02-commander-dashboard.png" alt="Fictional demo commander dashboard with empty duty and leave panels and 12 available equipment items" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%"><strong>Duty roster</strong><br><img src="docs/screenshots/03-duty-roster.png" alt="Weekly duty roster with fictional assignments" width="100%"></td>
-    <td width="50%"><strong>Leave management</strong><br><img src="docs/screenshots/04-leave-management.png" alt="Leave requests with fictional pending and approved records" width="100%"></td>
+    <td width="50%"><strong>Duty roster</strong><br><img src="docs/screenshots/03-duty-roster.png" alt="Weekly roster with a fictional demo guard assignment" width="100%"></td>
+    <td width="50%"><strong>Leave management</strong><br><img src="docs/screenshots/04-leave-management.png" alt="Fictional demo leave management page with no requests recorded" width="100%"></td>
   </tr>
   <tr>
-    <td width="50%"><strong>Equipment management</strong><br><img src="docs/screenshots/05-equipment-management.png" alt="Equipment inventory with fictional issued and available items" width="100%"></td>
-    <td width="50%"><strong>Audit log</strong><br><img src="docs/screenshots/06-audit-log.png" alt="Audit log of fictional demo activity" width="100%"></td>
+    <td width="50%"><strong>Equipment management</strong><br><img src="docs/screenshots/05-equipment-management.png" alt="Fictional demo equipment inventory with 12 available items" width="100%"></td>
+    <td width="50%"><strong>Audit log</strong><br><img src="docs/screenshots/06-audit-log.png" alt="Audit log showing one fictional demo duty event" width="100%"></td>
   </tr>
 </table>
 
